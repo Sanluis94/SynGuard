@@ -6,6 +6,8 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+__version__ = "0.1.0"
+
 
 class ChecklistError(ValueError):
     """The checklist could not be read or did not follow the supported format."""
@@ -60,10 +62,25 @@ def parse_checklist(data: object) -> Checklist:
     return Checklist(release.strip(), tuple(checks))
 
 
+def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ChecklistError(f"duplicate JSON key {key!r}")
+        result[key] = value
+    return result
+
+
+def _reject_nonstandard_constant(value: str) -> object:
+    raise ChecklistError(f"{value} is not valid JSON")
+
+
 def load_checklist(path: Path) -> Checklist:
     try:
-        return parse_checklist(json.loads(path.read_text(encoding="utf-8-sig")))
-    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        return parse_checklist(json.loads(path.read_text(encoding="utf-8-sig"),
+                                          object_pairs_hook=_unique_object,
+                                          parse_constant=_reject_nonstandard_constant))
+    except (OSError, UnicodeError, json.JSONDecodeError, RecursionError) as exc:
         raise ChecklistError(f"could not read checklist: {exc}") from exc
 
 

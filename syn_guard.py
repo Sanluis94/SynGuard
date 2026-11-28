@@ -65,3 +65,20 @@ def load_checklist(path: Path) -> Checklist:
         return parse_checklist(json.loads(path.read_text(encoding="utf-8-sig")))
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise ChecklistError(f"could not read checklist: {exc}") from exc
+
+
+def blockers(checklist: Checklist) -> tuple[Check, ...]:
+    """Required checks are blocking until they explicitly pass."""
+    return tuple(check for check in checklist.checks if check.required and check.status != "pass")
+
+
+def format_report(checklist: Checklist) -> str:
+    waiting = blockers(checklist)
+    state = "READY" if not waiting else "BLOCKED"
+    lines = [f"{checklist.release}: {state}"]
+    for check in waiting:
+        lines.append(f"- {check.id}: {check.title} ({check.status})")
+    advisory = [check for check in checklist.checks if not check.required and check.status != "pass"]
+    for check in advisory:
+        lines.append(f"- {check.id}: {check.title} ({check.status}; optional)")
+    return "\n".join(lines)

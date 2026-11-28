@@ -1,0 +1,67 @@
+"""Offline release checklist validation. No third-party dependencies."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+
+class ChecklistError(ValueError):
+    """The checklist could not be read or did not follow the supported format."""
+
+
+@dataclass(frozen=True)
+class Check:
+    id: str
+    title: str
+    status: str
+    required: bool = True
+
+
+@dataclass(frozen=True)
+class Checklist:
+    release: str
+    checks: tuple[Check, ...]
+
+
+def parse_checklist(data: object) -> Checklist:
+    if not isinstance(data, dict):
+        raise ChecklistError("expected a checklist object")
+    if set(data) != {"release", "checks"}:
+        raise ChecklistError("expected exactly 'release' and 'checks'")
+    release = data["release"]
+    if not isinstance(release, str) or not release.strip():
+        raise ChecklistError("release must be a non-empty string")
+    rows = data["checks"]
+    if not isinstance(rows, list) or not rows:
+        raise ChecklistError("checks must be a non-empty array")
+    checks = []
+    seen = set()
+    for index, row in enumerate(rows, start=1):
+        if not isinstance(row, dict):
+            raise ChecklistError(f"check {index}: expected an object")
+        if not {"id", "title", "status"} <= row.keys() or set(row) - {"id", "title", "status", "required"}:
+            raise ChecklistError(f"check {index}: invalid or missing fields")
+        identifier, title, status = row["id"], row["title"], row["status"]
+        required = row.get("required", True)
+        if not isinstance(identifier, str) or not identifier.strip() or identifier != identifier.strip():
+            raise ChecklistError(f"check {index}: invalid id")
+        if identifier in seen:
+            raise ChecklistError(f"check {index}: duplicate id {identifier!r}")
+        if not isinstance(title, str) or not title.strip():
+            raise ChecklistError(f"check {index}: invalid title")
+        if status not in ("pass", "fail", "pending"):
+            raise ChecklistError(f"check {index}: status must be pass, fail, or pending")
+        if not isinstance(required, bool):
+            raise ChecklistError(f"check {index}: required must be a boolean")
+        seen.add(identifier)
+        checks.append(Check(identifier, title.strip(), status, required))
+    return Checklist(release.strip(), tuple(checks))
+
+
+def load_checklist(path: Path) -> Checklist:
+    try:
+        return parse_checklist(json.loads(path.read_text(encoding="utf-8-sig")))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise ChecklistError(f"could not read checklist: {exc}") from exc

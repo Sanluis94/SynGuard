@@ -1,0 +1,8 @@
+{
+  "release": "demo-v1",
+  "checks": [
+    {"id": "build", "title": "Local build completed", "status": "pass"},
+    {"id": "launch", "title": "Test launch on a fresh install", "status": "pending"},
+    {"id": "notes", "title": "Review optional release notes", "status": "pending", "required": false}
+  ]
+}

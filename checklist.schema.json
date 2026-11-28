@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SynGuard release checklist",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["release", "checks"],
+  "properties": {
+    "release": {"type": "string", "pattern": "\\S"},
+    "checks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "status"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^\\S(?:[\\s\\S]*\\S)?$", "description": "Unique across this checklist; enforced by SynGuard"},
+          "title": {"type": "string", "pattern": "\\S"},
+          "status": {"enum": ["pass", "fail", "pending"]},
+          "required": {"type": "boolean", "default": true}
+        }
+      }
+    }
+  }
+}

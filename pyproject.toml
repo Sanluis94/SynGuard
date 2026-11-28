@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "synguard-checklist"
+description = "Offline gate for manually verified release checklists"
+readme = "README.md"
+requires-python = ">=3.10"
+dynamic = ["version"]
+
+[project.scripts]
+synguard = "syn_guard:main"
+
+[tool.setuptools]
+py-modules = ["syn_guard"]
+
+[tool.setuptools.dynamic]
+version = {attr = "syn_guard.__version__"}

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 __version__ = "0.1.0"
@@ -89,10 +89,31 @@ def blockers(checklist: Checklist) -> tuple[Check, ...]:
     return tuple(check for check in checklist.checks if check.required and check.status != "pass")
 
 
+def as_report(checklist: Checklist) -> dict[str, object]:
+    """Return a stable report for local tools and CI; input ordering is preserved."""
+    waiting = blockers(checklist)
+    advisory = tuple(check for check in checklist.checks
+                     if not check.required and check.status != "pass")
+    return {
+        "report_version": 1,
+        "release": checklist.release,
+        "ready": not waiting,
+        "counts": {
+            "total": len(checklist.checks),
+            "passed": sum(check.status == "pass" for check in checklist.checks),
+            "blockers": len(waiting),
+            "advisories": len(advisory),
+        },
+        "blockers": [asdict(check) for check in waiting],
+        "advisories": [asdict(check) for check in advisory],
+    }
+
+
 def format_report(checklist: Checklist) -> str:
     waiting = blockers(checklist)
     state = "READY" if not waiting else "BLOCKED"
-    lines = [f"{checklist.release}: {state}"]
+    passed = sum(check.status == "pass" for check in checklist.checks)
+    lines = [f"{checklist.release}: {state} ({passed}/{len(checklist.checks)} passed)"]
     for check in waiting:
         lines.append(f"- {check.id}: {check.title} ({check.status})")
     advisory = [check for check in checklist.checks if not check.required and check.status != "pass"]
@@ -106,6 +127,8 @@ def main(argv: list[str] | None = None) -> int:
     import sys
 
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--version", action="version", version=f"SynGuard {__version__}")
+    parser.add_argument("--format", choices=("text", "json"), default="text", help="report format")
     parser.add_argument("checklist", type=Path, help="path to the local JSON checklist")
     args = parser.parse_args(argv)
     try:
@@ -113,7 +136,10 @@ def main(argv: list[str] | None = None) -> int:
     except ChecklistError as exc:
         print(f"synguard: {exc}", file=sys.stderr)
         return 2
-    print(format_report(checklist))
+    if args.format == "json":
+        print(json.dumps(as_report(checklist), indent=2))
+    else:
+        print(format_report(checklist))
     return 1 if blockers(checklist) else 0
 
 

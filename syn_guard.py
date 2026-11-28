@@ -82,3 +82,23 @@ def format_report(checklist: Checklist) -> str:
     for check in advisory:
         lines.append(f"- {check.id}: {check.title} ({check.status}; optional)")
     return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+    import sys
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("checklist", type=Path, help="path to the local JSON checklist")
+    args = parser.parse_args(argv)
+    try:
+        checklist = load_checklist(args.checklist)
+    except ChecklistError as exc:
+        print(f"synguard: {exc}", file=sys.stderr)
+        return 2
+    print(format_report(checklist))
+    return 1 if blockers(checklist) else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
